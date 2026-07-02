@@ -42,6 +42,8 @@ SimEngine::SimEngine(EngineCreateInfo* info)
             device_id = 0;
         }
 
+        checkCudaErrors(cudaSetDevice(device_id));
+
         cudaDeviceProp prop;
         checkCudaErrors(cudaGetDeviceProperties(&prop, device_id));
         logger::info("Device: [{}] {}", device_id, prop.name);

@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "pyuipc"
-dynamic = ["version"]
+version = "0.0.25"
 requires-python = ">=3.10, <3.14"
 
 dependencies = [
@@ -93,7 +93,6 @@ auditwheel repair -w {dest_dir} {wheel} \\
 
 [tool.scikit-build]
 build.verbose = true
-metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
 minimum-version = "build-system.requires"
 wheel.packages = ["python/src/uipc"]
 
@@ -102,14 +101,10 @@ build-type = "Release"
 source-dir = "."
 
 [tool.scikit-build.cmake.define]
-UIPC_CUDA_ARCHITECTURES = "89"
+UIPC_CUDA_ARCHITECTURES = "89;120"
 UIPC_BUILD_PYBIND = "ON"
 UIPC_BUILD_EXAMPLES = "OFF"
 UIPC_BUILD_TESTS = "OFF"
 UIPC_BUILD_BENCHMARKS = "OFF"
 UIPC_BUILD_PYTHON_WHEEL = "ON"
 UIPC_WITH_CUDA_BACKEND = "ON"
-
-[tool.setuptools_scm]
-local_scheme = "no-local-version"
-version_scheme = "release-branch-semver"

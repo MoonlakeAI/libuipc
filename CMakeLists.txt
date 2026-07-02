@@ -75,6 +75,36 @@ uipc_find_python_executable_path()
 uipc_show_options()
 uipc_config_vcpkg_install()
 
+set(_uipc_muda_cub_wrapper "${CMAKE_CURRENT_SOURCE_DIR}/external/muda/src/muda/cub/device/details/cub_wrapper_macro_def.inl")
+if(EXISTS "${_uipc_muda_cub_wrapper}")
+    file(READ "${_uipc_muda_cub_wrapper}" _uipc_muda_cub_wrapper_text)
+    set(_uipc_muda_cub_wrapper_original [=[
+    void*        d_temp_storage     = nullptr;                                 \
+                                                                               \
+    checkCudaErrors(x);                                                        \
+                                                                               \
+    d_temp_storage = (void*)prepare_buffer(temp_storage_bytes);                \
+]=])
+    set(_uipc_muda_cub_wrapper_patched [=[
+    void*        d_temp_storage     = nullptr;                                 \
+                                                                               \
+    cudaGetLastError();                                                        \
+                                                                               \
+    checkCudaErrors(x);                                                        \
+                                                                               \
+    d_temp_storage = (void*)prepare_buffer(temp_storage_bytes);                \
+]=])
+    string(FIND "${_uipc_muda_cub_wrapper_text}" "${_uipc_muda_cub_wrapper_patched}" _uipc_muda_cub_wrapper_patched_pos)
+    if(_uipc_muda_cub_wrapper_patched_pos EQUAL -1)
+        string(FIND "${_uipc_muda_cub_wrapper_text}" "${_uipc_muda_cub_wrapper_original}" _uipc_muda_cub_wrapper_original_pos)
+        if(_uipc_muda_cub_wrapper_original_pos EQUAL -1)
+            message(FATAL_ERROR "Could not patch muda CUB wrapper: expected temp-storage query block not found")
+        endif()
+        string(REPLACE "${_uipc_muda_cub_wrapper_original}" "${_uipc_muda_cub_wrapper_patched}" _uipc_muda_cub_wrapper_text "${_uipc_muda_cub_wrapper_text}")
+        file(WRITE "${_uipc_muda_cub_wrapper}" "${_uipc_muda_cub_wrapper_text}")
+    endif()
+endif()
+
 
 # =========================================================================
 #
