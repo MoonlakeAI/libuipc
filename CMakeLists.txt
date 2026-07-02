@@ -67,11 +67,67 @@ if(UIPC_BUILD_PYTHON_WHEEL)
     set(UIPC_BUILD_PYBIND ON)
 endif()
 
+function(uipc_bootstrap_vcpkg_if_needed)
+    if(NOT "${CMAKE_TOOLCHAIN_FILE}" STREQUAL "")
+        return()
+    endif()
+
+    if(DEFINED ENV{UIPC_VCPKG_ROOT} AND NOT "$ENV{UIPC_VCPKG_ROOT}" STREQUAL "")
+        set(_uipc_vcpkg_root "$ENV{UIPC_VCPKG_ROOT}")
+    elseif(DEFINED ENV{VCPKG_ROOT} AND NOT "$ENV{VCPKG_ROOT}" STREQUAL "")
+        set(_uipc_vcpkg_root "$ENV{VCPKG_ROOT}")
+    elseif(DEFINED ENV{HOME} AND NOT "$ENV{HOME}" STREQUAL "")
+        set(_uipc_vcpkg_root "$ENV{HOME}/.cache/cloth_sim/vcpkg")
+    else()
+        message(FATAL_ERROR "Could not determine vcpkg root: set CMAKE_TOOLCHAIN_FILE, UIPC_VCPKG_ROOT, VCPKG_ROOT, or HOME")
+    endif()
+
+    file(TO_CMAKE_PATH "${_uipc_vcpkg_root}" _uipc_vcpkg_root)
+    set(_uipc_vcpkg_toolchain "${_uipc_vcpkg_root}/scripts/buildsystems/vcpkg.cmake")
+
+    if(NOT EXISTS "${_uipc_vcpkg_toolchain}")
+        find_program(_uipc_git git REQUIRED)
+        get_filename_component(_uipc_vcpkg_parent "${_uipc_vcpkg_root}" DIRECTORY)
+        file(MAKE_DIRECTORY "${_uipc_vcpkg_parent}")
+        if(NOT EXISTS "${_uipc_vcpkg_root}/.git")
+            execute_process(
+                COMMAND "${_uipc_git}" clone --depth 1 --branch 2025.07.25 https://github.com/microsoft/vcpkg.git "${_uipc_vcpkg_root}"
+                RESULT_VARIABLE _uipc_vcpkg_clone_result
+            )
+            if(NOT _uipc_vcpkg_clone_result EQUAL 0)
+                message(FATAL_ERROR "Failed to clone vcpkg into ${_uipc_vcpkg_root}")
+            endif()
+        endif()
+
+        if(WIN32)
+            set(_uipc_vcpkg_bootstrap "${_uipc_vcpkg_root}/bootstrap-vcpkg.bat")
+        else()
+            set(_uipc_vcpkg_bootstrap "${_uipc_vcpkg_root}/bootstrap-vcpkg.sh")
+        endif()
+        execute_process(
+            COMMAND "${_uipc_vcpkg_bootstrap}" -disableMetrics
+            WORKING_DIRECTORY "${_uipc_vcpkg_root}"
+            RESULT_VARIABLE _uipc_vcpkg_bootstrap_result
+        )
+        if(NOT _uipc_vcpkg_bootstrap_result EQUAL 0)
+            message(FATAL_ERROR "Failed to bootstrap vcpkg in ${_uipc_vcpkg_root}")
+        endif()
+    endif()
+
+    if(NOT EXISTS "${_uipc_vcpkg_toolchain}")
+        message(FATAL_ERROR "vcpkg toolchain file not found: ${_uipc_vcpkg_toolchain}")
+    endif()
+
+    set(CMAKE_TOOLCHAIN_FILE "${_uipc_vcpkg_toolchain}" CACHE FILEPATH "vcpkg toolchain file" FORCE)
+    set(ENV{VCPKG_ROOT} "${_uipc_vcpkg_root}")
+endfunction()
+
 # =========================================================================
 # Show Logo and Options
 # =========================================================================
 uipc_show_logo()
 uipc_find_python_executable_path()
+uipc_bootstrap_vcpkg_if_needed()
 uipc_show_options()
 uipc_config_vcpkg_install()
 
